@@ -1,0 +1,73 @@
+import { useCallback, useState } from 'react';
+import { MovementSheet, type SheetState } from './components/MovementSheet';
+import { Flower, IconBudget, IconHome, IconList, IconMore, IconPlus } from './components/icons';
+import { IS_TEST } from './lib/db';
+import { currentMonth } from './lib/dates';
+import type { Tx } from './lib/types';
+import { Budget } from './screens/Budget';
+import { Home } from './screens/Home';
+import { More } from './screens/More';
+import { Movements } from './screens/Movements';
+import { useStore } from './store';
+
+export type Tab = 'inicio' | 'movimientos' | 'presupuesto' | 'mas';
+const TABS: [Tab, string, typeof IconHome][] = [
+  ['inicio', 'Inicio', IconHome],
+  ['movimientos', 'Movimientos', IconList],
+  ['presupuesto', 'Presupuesto', IconBudget],
+  ['mas', 'Más', IconMore],
+];
+
+export default function App() {
+  const store = useStore();
+  const [tab, setTab] = useState<Tab>('inicio');
+  const [month, setMonth] = useState(currentMonth());
+  const [sheet, setSheet] = useState<SheetState | null>(null);
+  const [sheetKey, setSheetKey] = useState(0);
+
+  const openNew = useCallback((date?: string) => { setSheetKey((k) => k + 1); setSheet({ mode: 'new', date }); }, []);
+  const openEdit = useCallback((tx: Tx) => { setSheetKey((k) => k + 1); setSheet({ mode: 'edit', tx }); }, []);
+  const closeSheet = useCallback(() => setSheet(null), []);
+  const go = (t: Tab) => { setTab(t); window.scrollTo({ top: 0 }); };
+
+  if (store.error) return <div className="boot"><Flower className="boot-flower" /><p>No se pudo abrir la base de datos de Lina.</p><p className="muted small">{store.error}</p></div>;
+  if (!store.ready) return <div className="boot"><Flower className="boot-flower spin" /></div>;
+
+  return (
+    <div className="app">
+      {IS_TEST && <div className="test-banner">Modo prueba · datos separados de los reales</div>}
+      <aside className="sidebar">
+        <div className="side-brand"><Flower className="side-flower" /><span className="wordmark">Lina</span></div>
+        <button className="btn btn-primary btn-new" onClick={() => openNew()}><IconPlus width={20} /> Movimiento</button>
+        <nav aria-label="Secciones">
+          {TABS.map(([id, label, Icon]) => (
+            <button key={id} className={`side-link ${tab === id ? 'is-on' : ''}`} aria-current={tab === id ? 'page' : undefined} onClick={() => go(id)}>
+              <Icon /> {label}
+            </button>
+          ))}
+        </nav>
+        <p className="side-foot">Tus datos viven en este dispositivo.</p>
+      </aside>
+
+      <main className="main" key={store.space.id}>
+        {tab === 'inicio' && <Home month={month} setMonth={setMonth} onNew={() => openNew()} onEdit={openEdit} go={go} />}
+        {tab === 'movimientos' && <Movements month={month} setMonth={setMonth} onNew={openNew} onEdit={openEdit} />}
+        {tab === 'presupuesto' && <Budget month={month} setMonth={setMonth} />}
+        {tab === 'mas' && <More />}
+      </main>
+
+      <button className="fab" onClick={() => openNew()} aria-label="Nuevo movimiento"><IconPlus width={22} /> <span>Movimiento</span></button>
+
+      <nav className="bottom-nav" aria-label="Secciones">
+        {TABS.map(([id, label, Icon]) => (
+          <button key={id} className={tab === id ? 'is-on' : ''} aria-current={tab === id ? 'page' : undefined} onClick={() => go(id)}>
+            <Icon /><span>{label}</span>
+          </button>
+        ))}
+      </nav>
+
+      {sheet && <MovementSheet key={sheetKey} state={sheet} onClose={closeSheet} />}
+      {store.toast && <div className="toast" role="status">{store.toast}</div>}
+    </div>
+  );
+}
