@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { AmountInput, useIsDesktop } from '../components/forms';
-import { Flower, IconChevron, IconPlus, Sprig } from '../components/icons';
+import { IconChevron, IconPlus, Purse } from '../components/icons';
+import { Wordmark } from '../components/Wordmark';
 import { Empty, Money, MonthSwitcher, Progress, SpaceSwitcher, TxGroups, TxRow } from '../components/ui';
 import { accountBalances, budgetStatus, inMonth, monthSummary, plannedSummary, sortTxs, spendByCategory } from '../lib/calc';
 import { ACCOUNT_SUGGESTIONS } from '../lib/defaults';
@@ -36,7 +37,7 @@ export function Home({ month, setMonth, onNew, onEdit, go, goPlanned }: Props) {
     <div className="page home">
       <header className="page-head">
         <div className="brand-row">
-          <span className="wordmark">Lina</span>
+          <Wordmark />
           <SpaceSwitcher />
         </div>
         <MonthSwitcher month={month} setMonth={setMonth} />
@@ -45,7 +46,6 @@ export function Home({ month, setMonth, onNew, onEdit, go, goPlanned }: Props) {
       <div className="home-grid">
         <div className="home-summary">
           <section className="hero" aria-label="Saldo total">
-            <Sprig className="hero-sprig" />
             <p className="eyebrow">Saldo total · {space.name}</p>
             <p className="hero-amount" data-testid="saldo-total"><Money cents={total} /></p>
             <ul className="acc-strip">
@@ -152,11 +152,11 @@ function Welcome({ onNew, spaceName }: { onNew: () => void; spaceName: string })
   return (
     <div className="page welcome">
       <header className="page-head">
-        <div className="brand-row"><span className="wordmark">Lina</span><SpaceSwitcher /></div>
+        <div className="brand-row"><Wordmark /><SpaceSwitcher /></div>
       </header>
       <section className="welcome-hero">
-        <Flower className="welcome-flower" />
-        <h1>Tu plata, en calma.</h1>
+        <Purse tile className="welcome-mark" />
+        <h1>Tu mes, a tu manera.</h1>
         <p className="lead">Anotá cada gasto en segundos y mirá cuánto te queda del mes. Todo se guarda en este dispositivo, sin registrarte.</p>
         <button className="btn btn-primary btn-lg" onClick={onNew}><IconPlus width={20} /> Registrar mi primer movimiento</button>
       </section>
