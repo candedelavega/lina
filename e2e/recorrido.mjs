@@ -205,18 +205,31 @@ try {
   await nav(page, 'Presupuesto');
   await page.getByRole('tab', { name: 'Gastos previstos' }).click();
   await page.locator('.plan-next').click();
-  const pform = page.locator('form', { hasText: 'Qué tengo que pagar' });
-  await pform.getByPlaceholder('Ej: Alquiler').fill('Alquiler');
-  await pform.getByLabel('Importe previsto').fill('25.000');
-  await pform.getByRole('button', { name: 'Agregar' }).click();
+  const pform = page.locator('form.plan-quick');
+  // carga rápida con teclado: Detalle, Tab, Monto, Enter
+  await pform.getByLabel('Detalle').click();
+  await page.keyboard.type('Alquiler');
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('25000');
+  await page.keyboard.press('Enter');
   await page.getByTestId('previsto-Alquiler').waitFor();
-  await pform.getByPlaceholder('Ej: Alquiler').fill('Internet');
-  await pform.getByLabel('Importe previsto').fill('8.000');
+  await page.waitForTimeout(200);
+  const after = await page.evaluate(() => ({
+    d: document.querySelector('[aria-label=Detalle]').value, m: document.querySelector('[aria-label=Monto]').value,
+    f: document.activeElement?.getAttribute('aria-label'),
+  }));
+  log(after.d === '' && after.m === '' && after.f === 'Detalle', 'Renglón Detalle + Monto agregado: casillas vacías y cursor listo para el siguiente');
+  await text(page, 'previsto-total', '$ 25.000', 'Previstos · el renglón se suma al total');
+  await pform.getByLabel('Detalle').fill('Internet');
+  await pform.getByLabel('Monto').fill('8.000');
+  await pform.getByRole('button', { name: /Más opciones/ }).click();
   await pform.locator('select').selectOption({ label: '🏠 Casa y servicios' });
-  await pform.getByRole('button', { name: 'Agregar' }).click();
+  await pform.getByRole('button', { name: 'Agregar a la lista' }).click();
   await page.getByTestId('previsto-Internet').waitFor();
-  await text(page, 'previsto-total', '$ 33.000', 'Previstos · total del mes que viene');
+  await text(page, 'previsto-total', '$ 33.000', 'Previstos · total con dos renglones');
+  log(((await page.locator('.plan-total-row').textContent()) ?? '').replace(/ /g, ' ').includes('$ 33.000'), 'Renglón «Total» al pie de la lista');
   await text(page, 'previsto-despues', '$ 25.000', 'Previstos · saldo después de pagar todo');
+  await page.getByTestId('previsto-Internet').locator('.plan-row').click();
   await page.getByTestId('previsto-Internet').getByRole('button', { name: 'Pagar' }).click();
   const prefill = await page.locator('#amount').inputValue();
   log(prefill === '8.000' && await page.locator('.sheet .chip-cat.is-on', { hasText: 'Casa y servicios' }).count() === 1, '«Pagar» abre el gasto con importe y categoría precargados');

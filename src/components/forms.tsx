@@ -10,7 +10,8 @@ export function AmountInput({ value, onChange, ...rest }: { value: string; onCha
         className="input" inputMode="decimal" autoComplete="off" placeholder="0" {...rest}
         value={value}
         onChange={(e) => onChange(e.target.value.replace(/[^\d.,]/g, ''))}
-        onBlur={() => { const c = parseAmount(value); if (c !== null) onChange(centsToInput(c)); }}
+        // se lee el valor actual del campo (no el de la última renderización) para no revivir un monto ya borrado
+        onBlur={(e) => { const c = parseAmount(e.target.value); if (c !== null) onChange(centsToInput(c)); }}
       />
     </span>
   );

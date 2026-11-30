@@ -408,26 +408,48 @@ select.input { appearance: none; background-image: linear-gradient(45deg, transp
 .plan-next strong { color: var(--rose-ink); }
 .plan-next:hover { background: var(--blush); }
 .plan-summary { display: grid; gap: 8px; background: linear-gradient(170deg, var(--blush), var(--paper) 75%); }
-.plan-total { font-family: var(--serif); font-size: clamp(2rem, 9vw, 2.8rem); line-height: 1.1; }
 .plan-split { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px; }
 .plan-split > div { display: grid; gap: 2px; padding: 10px 12px; border-radius: 14px; background: rgba(255, 253, 249, 0.8); }
 .plan-split .money { font-size: 1.3rem; }
 .plan-note { color: var(--choc-2); font-size: 0.93rem; }
 .plan-note strong { color: var(--choc); font-weight: 600; }
 .plan-note strong.amt-over { color: var(--danger); }
-.plan-list { display: grid; }
-.plan-list li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 4px 12px; padding: 12px 0; }
-.plan-list li + li { border-top: 1px solid var(--line); }
-.plan-check { grid-row: span 2; width: 40px; height: 40px; border-radius: 14px; display: grid; place-items: center; background: var(--blush); font-size: 1.1rem; color: var(--choc-2); }
-.plan-main { display: grid; min-width: 0; }
 .plan-name { font-weight: 600; }
 .plan-sub { font-size: 0.84rem; color: var(--choc-2); }
 .plan-sub.amt-over { color: var(--danger); font-weight: 600; }
 .plan-amount { font-size: 1.15rem; }
-.plan-actions { grid-column: 2 / -1; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-.plan-list li.is-paid .plan-check { background: var(--sage-soft); color: var(--sage-ink); font-weight: 700; }
-.plan-list li.is-paid .plan-name, .plan-list li.is-paid .plan-amount { color: var(--choc-2); text-decoration: line-through; text-decoration-color: var(--sage); }
 .plan-home { display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; width: 100%; color: var(--choc); }
 .plan-home > span { display: grid; gap: 3px; }
 .plan-home-amount { font-family: var(--serif); font-size: 1.35rem; }
 .plan-home svg { color: var(--choc-2); flex: none; }
+
+.plan-sheet { display: grid; gap: 14px; }
+.plan-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.plan-total { font-family: var(--serif); font-size: clamp(1.9rem, 8vw, 2.5rem); line-height: 1.1; }
+.plan-quick { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) auto; gap: 8px; padding: 10px; border-radius: 18px; background: var(--blush); }
+.plan-quick .input { background: var(--paper); }
+.plan-add { min-width: 50px; padding: 0 14px; min-height: 46px; }
+.plan-opts { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.plan-quick-foot { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.plan-quick-foot .link { font-size: 0.85rem; padding: 2px 4px; }
+.plan-quick .form-error { grid-column: 1 / -1; }
+.plan-empty { padding: 6px 4px; }
+.plan-rows { display: grid; }
+.plan-rows > li + li { border-top: 1px solid var(--line); }
+.plan-row { width: 100%; display: flex; align-items: baseline; gap: 8px; padding: 12px 2px; background: none; border: 0; text-align: left; border-radius: 10px; }
+.plan-row:hover { background: rgba(245, 230, 226, 0.45); }
+.plan-mark { flex: none; align-self: center; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--blush-2); display: grid; place-items: center; font-size: 0.75rem; font-weight: 700; }
+.plan-detail { display: grid; min-width: 0; }
+.plan-name { font-weight: 600; overflow-wrap: anywhere; }
+.plan-sub { font-size: 0.8rem; color: var(--choc-2); }
+.plan-sub.amt-over { color: var(--danger); font-weight: 600; }
+.plan-dots { flex: 1; min-width: 16px; border-bottom: 2px dotted var(--blush-2); transform: translateY(-4px); }
+.plan-amount { font-size: 1.12rem; }
+.plan-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 0 2px 12px 32px; }
+.plan-rows li.is-open { background: rgba(245, 230, 226, 0.35); border-radius: 12px; }
+.plan-rows li.is-editing .plan-name { color: var(--rose-ink); }
+.plan-rows li.is-paid .plan-mark { background: var(--sage-soft); border-color: var(--sage); color: var(--sage-ink); }
+.plan-rows li.is-paid .plan-name, .plan-rows li.is-paid .plan-amount { color: var(--choc-2); text-decoration: line-through; text-decoration-color: var(--sage); }
+.plan-total-row { display: flex; align-items: baseline; gap: 8px; padding: 14px 2px 4px 32px; font-weight: 700; border-top: 2px solid var(--choc) !important; }
+.plan-total-row .money { font-size: 1.3rem; }
+.plan-sheet-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
