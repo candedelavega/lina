@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { makeBackup, transactionsToCSV, validateBackup } from './backup';
-import { accountBalances, budgetStatus, monthSummary, totalBalance } from './calc';
+import { accountBalances, budgetStatus, monthSummary, plannedSummary, totalBalance } from './calc';
 import { addDays, addMonths, isISODate } from './dates';
 import { formatARS, parseAmount } from './money';
 import { occurrences } from './recurrence';
-import type { Account, Budget, Data, Tx } from './types';
+import type { Account, Budget, Data, Planned, Tx } from './types';
 
 describe('montos', () => {
   it('acepta coma decimal y puntos de miles', () => {
@@ -20,11 +20,11 @@ describe('montos', () => {
     expect(parseAmount('abc')).toBeNull();
   });
   it('formatea en estilo argentino', () => {
-    expect(formatARS(8_500_000)).toBe('$ 85.000');
-    expect(formatARS(1_500_050)).toBe('$ 15.000,50');
-    expect(formatARS(-1_200_000)).toBe('−$ 12.000');
-    expect(formatARS(100)).toBe('$ 1');
-    expect(formatARS(123_456_789_00)).toBe('$ 123.456.789');
+    expect(formatARS(8_500_000).replace(/\u00a0/g, ' ')).toBe('$ 85.000');
+    expect(formatARS(1_500_050).replace(/\u00a0/g, ' ')).toBe('$ 15.000,50');
+    expect(formatARS(-1_200_000).replace(/\u00a0/g, ' ')).toBe('−$ 12.000');
+    expect(formatARS(100).replace(/\u00a0/g, ' ')).toBe('$ 1');
+    expect(formatARS(123_456_789_00).replace(/\u00a0/g, ' ')).toBe('$ 123.456.789');
   });
 });
 
@@ -75,6 +75,23 @@ describe('recorrido de verificación', () => {
   });
 });
 
+describe('gastos previstos', () => {
+  const base = { spaceId: S, createdAt: 0 };
+  const items: Planned[] = [
+    { ...base, id: 'a', month: '2026-12', name: 'Alquiler', amount: 25_000_000 },
+    { ...base, id: 'b', month: '2026-12', name: 'Internet', amount: 1_800_000, paidTxId: 'pago' },
+    { ...base, id: 'c', month: '2026-12', name: 'Luz', amount: 900_000, paidTxId: 'borrado' },
+    { ...base, id: 'd', month: '2027-01', name: 'Seguro', amount: 1_000_000 },
+  ];
+  it('suma total, pagado y pendiente del mes', () => {
+    const s = plannedSummary(items, [tx({ id: 'pago', amount: 1_800_000 })], '2026-12');
+    expect(s).toEqual({ total: 27_700_000, paid: 1_800_000, pending: 25_900_000, pendingCount: 2, count: 3 });
+  });
+  it('si se elimina el movimiento del pago, vuelve a pendiente', () => {
+    expect(plannedSummary(items, [], '2026-12').paid).toBe(0);
+  });
+});
+
 describe('recurrencias', () => {
   it('mensual el 31 usa el último día y conserva el día original', () => {
     expect(occurrences({ frequency: 'monthly', startDate: '2026-01-31' }, null, '2026-05-31')).toEqual([
@@ -101,7 +118,18 @@ describe('respaldo', () => {
     transactions: [tx({ id: 'a', amount: 500, categoryId: 'super', note: 'con; punto y coma' }), tx({ id: 'b', type: 'transfer', amount: 50, toAccountId: 'efectivo' })],
     budgets: [{ id: 'g', spaceId: S, categoryId: null, amount: 1000 }],
     recurrings: [{ id: 'r', spaceId: S, type: 'expense', amount: 100, accountId: 'banco', categoryId: 'super', note: '', frequency: 'monthly', startDate: '2026-01-31', lastDate: null, active: true, createdAt: 1 }],
+    planned: [
+      { id: 'p1', spaceId: S, month: '2026-12', name: 'Alquiler', amount: 30000, dueDate: '2026-12-10', createdAt: 1 },
+      { id: 'p2', spaceId: S, month: '2026-12', name: 'Super', amount: 500, categoryId: 'super', paidTxId: 'a', createdAt: 2 },
+    ],
   };
+  it('una copia anterior sin «planned» sigue siendo válida', () => {
+    const old = JSON.parse(JSON.stringify(makeBackup(data)));
+    delete old.data.planned;
+    const r = validateBackup(old);
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.data.planned).toEqual([]);
+  });
   it('una copia propia es válida y conserva todo', () => {
     const r = validateBackup(JSON.parse(JSON.stringify(makeBackup(data, S))));
     expect(r.ok).toBe(true);

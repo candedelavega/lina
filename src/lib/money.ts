@@ -19,7 +19,8 @@ export function formatARS(cents: number, opts: { sign?: boolean } = {}): string 
   const frac = abs % 100;
   const body = frac ? `${int},${String(frac).padStart(2, '0')}` : int;
   const sign = cents < 0 ? '−' : opts.sign && cents > 0 ? '+' : '';
-  return `${sign}$ ${body}`;
+  // espacio duro: el «$» nunca queda separado del número al cortar línea
+  return `${sign}$\u00a0${body}`;
 }
 
 /** Valor para precargar un input de importe al editar */

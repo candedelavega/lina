@@ -397,3 +397,37 @@ select.input { appearance: none; background-image: linear-gradient(45deg, transp
 @keyframes spin { to { transform: rotate(360deg); } }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ───────── gastos previstos ───────── */
+.budget-tabs { max-width: 420px; }
+.plan-next {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+  width: 100%; padding: 14px 18px; border-radius: var(--r-lg); border: 1px dashed var(--blush-2);
+  background: transparent; color: var(--choc-2); text-align: left; font-size: 0.95rem;
+}
+.plan-next strong { color: var(--rose-ink); }
+.plan-next:hover { background: var(--blush); }
+.plan-summary { display: grid; gap: 8px; background: linear-gradient(170deg, var(--blush), var(--paper) 75%); }
+.plan-total { font-family: var(--serif); font-size: clamp(2rem, 9vw, 2.8rem); line-height: 1.1; }
+.plan-split { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px; }
+.plan-split > div { display: grid; gap: 2px; padding: 10px 12px; border-radius: 14px; background: rgba(255, 253, 249, 0.8); }
+.plan-split .money { font-size: 1.3rem; }
+.plan-note { color: var(--choc-2); font-size: 0.93rem; }
+.plan-note strong { color: var(--choc); font-weight: 600; }
+.plan-note strong.amt-over { color: var(--danger); }
+.plan-list { display: grid; }
+.plan-list li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 4px 12px; padding: 12px 0; }
+.plan-list li + li { border-top: 1px solid var(--line); }
+.plan-check { grid-row: span 2; width: 40px; height: 40px; border-radius: 14px; display: grid; place-items: center; background: var(--blush); font-size: 1.1rem; color: var(--choc-2); }
+.plan-main { display: grid; min-width: 0; }
+.plan-name { font-weight: 600; }
+.plan-sub { font-size: 0.84rem; color: var(--choc-2); }
+.plan-sub.amt-over { color: var(--danger); font-weight: 600; }
+.plan-amount { font-size: 1.15rem; }
+.plan-actions { grid-column: 2 / -1; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.plan-list li.is-paid .plan-check { background: var(--sage-soft); color: var(--sage-ink); font-weight: 700; }
+.plan-list li.is-paid .plan-name, .plan-list li.is-paid .plan-amount { color: var(--choc-2); text-decoration: line-through; text-decoration-color: var(--sage); }
+.plan-home { display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; width: 100%; color: var(--choc); }
+.plan-home > span { display: grid; gap: 3px; }
+.plan-home-amount { font-family: var(--serif); font-size: 1.35rem; }
+.plan-home svg { color: var(--choc-2); flex: none; }

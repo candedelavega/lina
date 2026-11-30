@@ -30,11 +30,26 @@ export interface Recurring {
   lastDate: string | null;
   active: boolean; createdAt: number;
 }
+/** Gasto previsto para planificar un mes (por ejemplo, el alquiler de diciembre). */
+export interface Planned {
+  id: string; spaceId: string;
+  /** mes planificado YYYY-MM */
+  month: string;
+  name: string;
+  amount: number;
+  categoryId?: string;
+  /** vencimiento opcional YYYY-MM-DD */
+  dueDate?: string;
+  /** movimiento con el que se pagó; si ese movimiento se elimina, vuelve a estar pendiente */
+  paidTxId?: string;
+  createdAt: number;
+}
 export interface Data {
   spaces: Space[]; accounts: Account[]; categories: Category[];
   transactions: Tx[]; budgets: Budget[]; recurrings: Recurring[];
+  planned: Planned[];
 }
-export const STORE_NAMES = ['spaces', 'accounts', 'categories', 'transactions', 'budgets', 'recurrings'] as const;
+export const STORE_NAMES = ['spaces', 'accounts', 'categories', 'transactions', 'budgets', 'recurrings', 'planned'] as const;
 export type StoreName = (typeof STORE_NAMES)[number];
 
 export const uid = (): string =>

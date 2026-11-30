@@ -1,12 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { readAll, write, type Op } from './lib/db';
 import { BASIC_CATEGORIES, BUSINESS_CATEGORIES, PERSONAL_CATEGORIES, makeCategories } from './lib/defaults';
-import { todayISO } from './lib/dates';
+import { daysInMonth, pad, todayISO } from './lib/dates';
 import { occurrenceId, occurrences } from './lib/recurrence';
-import type { Account, Budget, Category, Data, Recurring, Space, Tx } from './lib/types';
+import type { Account, Budget, Category, Data, Planned, Recurring, Space, Tx } from './lib/types';
 import { STORE_NAMES, uid } from './lib/types';
 
-const EMPTY: Data = { spaces: [], accounts: [], categories: [], transactions: [], budgets: [], recurrings: [] };
+const EMPTY: Data = { spaces: [], accounts: [], categories: [], transactions: [], budgets: [], recurrings: [], planned: [] };
 
 /** Serializa tareas de arranque para que nunca corran en paralelo (p. ej. con StrictMode). */
 let chain: Promise<unknown> = Promise.resolve();
@@ -67,7 +67,8 @@ export interface Store {
   lastAccountId: string | undefined;
   toast: string | null;
   notify: (msg: string) => void;
-  saveTx: (tx: Tx) => Promise<void>;
+  /** con plannedId, el movimiento queda vinculado como pago de ese gasto previsto (misma transacción) */
+  saveTx: (tx: Tx, plannedId?: string) => Promise<void>;
   deleteTx: (id: string) => Promise<void>;
   saveAccount: (a: Account) => Promise<void>;
   deleteAccount: (id: string) => Promise<string | null>;
@@ -81,6 +82,11 @@ export interface Store {
   deleteSpace: (id: string) => Promise<string | null>;
   setActiveSpace: (id: string) => Promise<void>;
   addBusinessCategories: () => Promise<number>;
+  savePlanned: (p: Planned) => Promise<void>;
+  deletePlanned: (id: string) => Promise<void>;
+  unpayPlanned: (id: string) => Promise<void>;
+  /** copia al mes `to` los previstos de `from` que no estén ya (mismo nombre) */
+  copyPlanned: (from: string, to: string) => Promise<number>;
   restore: (data: Data, activeSpaceId?: string) => Promise<void>;
 }
 
@@ -107,6 +113,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     byCreated(r.data.accounts);
     byCreated(r.data.categories);
     byCreated(r.data.recurrings);
+    byCreated(r.data.planned);
     setAll(r.data);
     setMeta(r.meta);
   }, []);
@@ -133,7 +140,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const f = <T extends { spaceId: string }>(xs: T[]) => xs.filter((x) => x.spaceId === space.id);
     return {
       spaces: all.spaces, accounts: f(all.accounts), categories: f(all.categories),
-      transactions: f(all.transactions), budgets: f(all.budgets), recurrings: f(all.recurrings),
+      transactions: f(all.transactions), budgets: f(all.budgets), recurrings: f(all.recurrings), planned: f(all.planned),
     };
   }, [all, space.id]);
   const lastAccountId = meta[`lastAccount:${space.id}`] as string | undefined;
@@ -152,10 +159,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const store: Store = {
     ready, error, all, view, space, lastAccountId, toast, notify,
 
-    saveTx: (tx) => run([
-      { store: 'transactions', put: tx },
-      { store: 'meta', put: { key: `lastAccount:${tx.spaceId}`, value: tx.accountId } },
-    ]),
+    saveTx: (tx, plannedId) => {
+      const p = plannedId ? all.planned.find((x) => x.id === plannedId) : undefined;
+      return run([
+        { store: 'transactions', put: tx },
+        { store: 'meta', put: { key: `lastAccount:${tx.spaceId}`, value: tx.accountId } },
+        ...(p ? [{ store: 'planned', put: { ...p, paidTxId: tx.id } } as Op] : []),
+      ]);
+    },
     deleteTx: (id) => run([{ store: 'transactions', del: id }]),
 
     saveAccount: (a) => run([{ store: 'accounts', put: a }]),
@@ -171,7 +182,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     deleteCategory: async (id) => {
       if (all.transactions.some((t) => t.categoryId === id)) return 'La categoría tiene movimientos, no se puede eliminar.';
       if (all.recurrings.some((r) => r.categoryId === id)) return 'La categoría se usa en un movimiento recurrente.';
-      await run([{ store: 'categories', del: id }, ...all.budgets.filter((b) => b.categoryId === id).map((b): Op => ({ store: 'budgets', del: b.id }))]);
+      await run([
+        { store: 'categories', del: id },
+        ...all.budgets.filter((b) => b.categoryId === id).map((b): Op => ({ store: 'budgets', del: b.id })),
+        ...all.planned.filter((p) => p.categoryId === id).map((p): Op => {
+          const { categoryId: _drop, ...rest } = p;
+          return { store: 'planned', put: rest };
+        }),
+      ]);
       return null;
     },
 
@@ -221,6 +239,30 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return missing.length;
     },
 
+    savePlanned: (p) => run([{ store: 'planned', put: p }]),
+    deletePlanned: (id) => run([{ store: 'planned', del: id }]),
+    unpayPlanned: (id) => {
+      const p = all.planned.find((x) => x.id === id);
+      if (!p) return Promise.resolve();
+      const { paidTxId: _drop, ...rest } = p;
+      return run([{ store: 'planned', put: rest }]);
+    },
+    copyPlanned: async (from, to) => {
+      const existing = new Set(view.planned.filter((p) => p.month === to).map((p) => p.name.toLowerCase()));
+      const [ty, tm] = to.split('-').map(Number);
+      const now = Date.now();
+      const copies = view.planned
+        .filter((p) => p.month === from && !existing.has(p.name.toLowerCase()))
+        .map((p, i): Planned => {
+          const c: Planned = { id: uid(), spaceId: p.spaceId, month: to, name: p.name, amount: p.amount, createdAt: now + i };
+          if (p.categoryId) c.categoryId = p.categoryId;
+          // mismo día de vencimiento; si el mes es más corto, el último día
+          if (p.dueDate) c.dueDate = `${to}-${pad(Math.min(Number(p.dueDate.slice(8)), daysInMonth(ty, tm)))}`;
+          return c;
+        });
+      await run(copies.map((c): Op => ({ store: 'planned', put: c })));
+      return copies.length;
+    },
     restore: async (data, active) => {
       const ops: Op[] = [];
       for (const k of STORE_NAMES) {

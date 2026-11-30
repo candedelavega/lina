@@ -4,9 +4,18 @@ import { Confirm, Empty, Money, MonthSwitcher, Progress, SpaceSwitcher } from '.
 import { budgetStatus } from '../lib/calc';
 import { monthLabel } from '../lib/dates';
 import { centsToInput, formatARS, parseAmount } from '../lib/money';
+import type { Planned as PlannedItem } from '../lib/types';
 import { useStore } from '../store';
+import { Planned } from './Planned';
 
-export function Budget({ month, setMonth }: { month: string; setMonth: (m: string) => void }) {
+export type BudgetTab = 'presupuesto' | 'previstos';
+interface Props {
+  month: string; setMonth: (m: string) => void;
+  tab: BudgetTab; setTab: (t: BudgetTab) => void;
+  onPay: (p: PlannedItem) => void;
+}
+
+export function Budget({ month, setMonth, tab, setTab, onPay }: Props) {
   const { view, setBudget, notify } = useStore();
   const status = budgetStatus(view.budgets, view.transactions, month);
   const g = status.general;
@@ -35,7 +44,12 @@ export function Budget({ month, setMonth }: { month: string; setMonth: (m: strin
         <div className="brand-row"><h1 className="page-title">Presupuesto</h1><SpaceSwitcher /></div>
         <MonthSwitcher month={month} setMonth={setMonth} />
       </header>
+      <div className="segmented budget-tabs" role="tablist" aria-label="Sección">
+        <button role="tab" aria-selected={tab === 'presupuesto'} className={`seg ${tab === 'presupuesto' ? 'is-on' : ''}`} onClick={() => setTab('presupuesto')}>Presupuesto</button>
+        <button role="tab" aria-selected={tab === 'previstos'} className={`seg ${tab === 'previstos' ? 'is-on' : ''}`} onClick={() => setTab('previstos')}>Gastos previstos</button>
+      </div>
 
+      {tab === 'previstos' ? <Planned month={month} setMonth={setMonth} onPay={onPay} /> : (
       <div className="budget-grid">
         <section className={`card budget-main ${g && g.remaining < 0 ? 'is-over' : ''}`}>
           <p className="eyebrow">Presupuesto mensual general</p>
@@ -124,6 +138,7 @@ export function Budget({ month, setMonth }: { month: string; setMonth: (m: strin
           )}
         </section>
       </div>
+      )}
 
       {askRemove !== undefined && (
         <Confirm title={askRemove === null ? '¿Quitar el presupuesto general?' : '¿Quitar este límite?'} body="Tus movimientos no cambian." confirmLabel="Quitar" danger

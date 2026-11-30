@@ -1,5 +1,5 @@
 import { isISODate } from './dates';
-import type { Account, Budget, Category, Data, Recurring, Space, Tx } from './types';
+import type { Account, Budget, Category, Data, Planned, Recurring, Space, Tx } from './types';
 import { STORE_NAMES } from './types';
 
 export interface Backup { app: 'lina'; version: 1; exportedAt: string; activeSpaceId?: string; data: Data }
@@ -28,6 +28,8 @@ export function validateBackup(raw: unknown): Result {
     check(raw.version === 1, 'La versión de la copia no es compatible.');
     const d = raw.data;
     check(isObj(d), 'La copia no contiene datos.');
+    // «planned» se agregó después: las copias anteriores no la traen y siguen siendo válidas.
+    if (d.planned === undefined) d.planned = [];
     for (const s of STORE_NAMES) check(Array.isArray(d[s]), `Falta la sección «${s}».`);
     const arr = (k: string) => (d[k] as unknown[]).map((r, i) => {
       check(isObj(r) && str(r.id), `Registro ${i + 1} inválido en «${k}».`);
@@ -112,7 +114,22 @@ export function validateBackup(raw: unknown): Result {
     });
     uniq('recurrings', recurrings);
 
-    const data: Data = { spaces, accounts, categories, transactions, budgets, recurrings };
+    const txIds = new Set(transactions.map((t) => t.id));
+    const planned: Planned[] = arr('planned').map((r) => {
+      check(spaceIds.has(r.spaceId as string), 'Un gasto previsto pertenece a un espacio inexistente.');
+      check(str(r.name), 'Hay un gasto previsto sin nombre.');
+      check(int(r.amount, 1), `El gasto previsto «${r.name}» tiene un importe inválido.`);
+      check(typeof r.month === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(r.month), `El gasto previsto «${r.name}» tiene un mes inválido.`);
+      check(r.dueDate === undefined || r.dueDate === null || isISODate(r.dueDate), `El gasto previsto «${r.name}» tiene un vencimiento inválido.`);
+      const p: Planned = { id: r.id as string, spaceId: r.spaceId as string, month: r.month, name: r.name, amount: r.amount as number, createdAt: num(r.createdAt) };
+      if (r.categoryId && catSpace.get(r.categoryId as string) === r.spaceId) p.categoryId = r.categoryId as string;
+      if (r.dueDate) p.dueDate = r.dueDate as string;
+      if (str(r.paidTxId) && txIds.has(r.paidTxId)) p.paidTxId = r.paidTxId;
+      return p;
+    });
+    uniq('planned', planned);
+
+    const data: Data = { spaces, accounts, categories, transactions, budgets, recurrings, planned };
     const activeSpaceId = typeof raw.activeSpaceId === 'string' && spaceIds.has(raw.activeSpaceId) ? raw.activeSpaceId : spaces[0].id;
     const counts = Object.fromEntries(STORE_NAMES.map((k) => [k, data[k].length]));
     return { ok: true, data, activeSpaceId, counts };

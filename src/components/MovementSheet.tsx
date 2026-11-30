@@ -8,7 +8,9 @@ import { uid } from '../lib/types';
 import { useStore } from '../store';
 import { Confirm, Sheet } from './ui';
 
-export type SheetState = { mode: 'new'; type?: TxType; date?: string } | { mode: 'edit'; tx: Tx };
+/** Datos de un gasto previsto que se está pagando */
+export interface PayPrefill { plannedId: string; name: string; amount: number; categoryId?: string }
+export type SheetState = { mode: 'new'; type?: TxType; date?: string; pay?: PayPrefill } | { mode: 'edit'; tx: Tx };
 
 const TYPE_LABEL: Record<TxType, string> = { expense: 'Gasto', income: 'Ingreso', transfer: 'Transferencia' };
 const TOP = 8;
@@ -16,16 +18,17 @@ const TOP = 8;
 export function MovementSheet({ state, onClose }: { state: SheetState; onClose: () => void }) {
   const { view, space, lastAccountId, saveTx, deleteTx, saveAccount, saveRecurring, notify } = useStore();
   const editing = state.mode === 'edit' ? state.tx : null;
+  const pay = state.mode === 'new' ? state.pay : undefined;
   const accounts = view.accounts;
 
   const defaultAccount = editing?.accountId ?? (accounts.some((a) => a.id === lastAccountId) ? lastAccountId! : accounts[0]?.id ?? '');
   const [type, setType] = useState<TxType>(editing?.type ?? (state.mode === 'new' ? state.type ?? 'expense' : 'expense'));
-  const [amountText, setAmountText] = useState(editing ? centsToInput(editing.amount) : '');
-  const [categoryId, setCategoryId] = useState(editing?.categoryId ?? '');
+  const [amountText, setAmountText] = useState(editing ? centsToInput(editing.amount) : pay ? centsToInput(pay.amount) : '');
+  const [categoryId, setCategoryId] = useState(editing?.categoryId ?? pay?.categoryId ?? '');
   const [accountId, setAccountId] = useState(defaultAccount);
   const [toAccountId, setToAccountId] = useState(editing?.toAccountId ?? accounts.find((a) => a.id !== defaultAccount)?.id ?? '');
   const [date, setDate] = useState(editing?.date ?? ((state.mode === 'new' && state.date) || todayISO()));
-  const [note, setNote] = useState(editing?.note ?? '');
+  const [note, setNote] = useState(editing?.note ?? pay?.name ?? '');
   const [repeat, setRepeat] = useState<'none' | 'weekly' | 'monthly'>('none');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -91,8 +94,8 @@ export function MovementSheet({ state, onClose }: { state: SheetState; onClose: 
         if (type === 'transfer') tx.toAccountId = toAccountId;
         else tx.categoryId = categoryId;
         if (editing?.recurringId) tx.recurringId = editing.recurringId;
-        await saveTx(tx);
-        notify(editing ? 'Cambios guardados' : `${TYPE_LABEL[type]} de ${formatARS(amount)} guardado`);
+        await saveTx(tx, pay?.plannedId);
+        notify(editing ? 'Cambios guardados' : pay ? `«${pay.name}» pagado` : `${TYPE_LABEL[type]} de ${formatARS(amount)} guardado`);
       }
       onClose();
     } catch (err) {
@@ -108,7 +111,7 @@ export function MovementSheet({ state, onClose }: { state: SheetState; onClose: 
   return (
     <>
       <Sheet
-        title={editing ? 'Editar movimiento' : 'Nuevo movimiento'}
+        title={editing ? 'Editar movimiento' : pay ? `Pagar «${pay.name}»` : 'Nuevo movimiento'}
         onClose={onClose}
         footer={
           <div className="foot-row">
@@ -198,7 +201,7 @@ export function MovementSheet({ state, onClose }: { state: SheetState; onClose: 
             <input className="input" value={note} maxLength={140} onChange={(e) => setNote(e.target.value)} placeholder={type === 'transfer' ? 'Ej: retiro del cajero' : 'Ej: compra de la semana'} />
           </label>
 
-          {!editing && type !== 'transfer' && (
+          {!editing && !pay && type !== 'transfer' && (
             <fieldset className="field">
               <legend>Repetir</legend>
               <div className="chips">

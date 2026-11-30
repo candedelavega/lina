@@ -1,4 +1,19 @@
-import type { Account, Budget, Category, CatKind, Tx } from './types';
+import type { Account, Budget, Category, CatKind, Planned, Tx } from './types';
+
+/** Un previsto está pagado solo si el movimiento con el que se pagó sigue existiendo. */
+export const isPaid = (p: Planned, txIds: Set<string>) => !!p.paidTxId && txIds.has(p.paidTxId);
+
+export function plannedSummary(items: Planned[], txs: Tx[], ym: string) {
+  const ids = new Set(txs.map((t) => t.id));
+  let total = 0, paid = 0, pendingCount = 0;
+  for (const p of items) {
+    if (p.month !== ym) continue;
+    total += p.amount;
+    if (isPaid(p, ids)) paid += p.amount;
+    else pendingCount++;
+  }
+  return { total, paid, pending: total - paid, pendingCount, count: items.filter((p) => p.month === ym).length };
+}
 
 export function accountBalances(accounts: Account[], txs: Tx[]): Map<string, number> {
   const map = new Map<string, number>(accounts.map((a) => [a.id, a.initial]));

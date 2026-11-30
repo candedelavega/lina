@@ -1,25 +1,29 @@
 import { useMemo, useState } from 'react';
 import { AmountInput, useIsDesktop } from '../components/forms';
-import { Flower, IconPlus, Sprig } from '../components/icons';
+import { Flower, IconChevron, IconPlus, Sprig } from '../components/icons';
 import { Empty, Money, MonthSwitcher, Progress, SpaceSwitcher, TxGroups, TxRow } from '../components/ui';
-import { accountBalances, budgetStatus, inMonth, monthSummary, sortTxs, spendByCategory } from '../lib/calc';
+import { accountBalances, budgetStatus, inMonth, monthSummary, plannedSummary, sortTxs, spendByCategory } from '../lib/calc';
 import { ACCOUNT_SUGGESTIONS } from '../lib/defaults';
-import { monthLabel } from '../lib/dates';
+import { addMonths, currentMonth, monthLabel } from '../lib/dates';
 import { formatARS, parseAmount } from '../lib/money';
 import type { Tx } from '../lib/types';
 import { uid } from '../lib/types';
 import { useStore } from '../store';
 import type { Tab } from '../App';
 
-interface Props { month: string; setMonth: (m: string) => void; onNew: () => void; onEdit: (t: Tx) => void; go: (t: Tab) => void }
+interface Props { month: string; setMonth: (m: string) => void; onNew: () => void; onEdit: (t: Tx) => void; go: (t: Tab) => void; goPlanned: (month?: string) => void }
 
-export function Home({ month, setMonth, onNew, onEdit, go }: Props) {
+export function Home({ month, setMonth, onNew, onEdit, go, goPlanned }: Props) {
   const { view, space } = useStore();
   const desktop = useIsDesktop();
   const balances = useMemo(() => accountBalances(view.accounts, view.transactions), [view]);
   const total = [...balances.values()].reduce((a, b) => a + b, 0);
   const { income, expense } = monthSummary(view.transactions, month);
   const budget = budgetStatus(view.budgets, view.transactions, month).general;
+  // si el mes actual no tiene previstos pero el que viene sí, se muestra el que viene
+  const nextMonth = addMonths(month, 1);
+  const planMonth = plannedSummary(view.planned, view.transactions, month).count === 0 && month === currentMonth() ? nextMonth : month;
+  const planned = plannedSummary(view.planned, view.transactions, planMonth);
   const monthTxs = useMemo(() => sortTxs(view.transactions.filter((t) => inMonth(t, month))), [view, month]);
   const top = useMemo(() => {
     const m = spendByCategory(view.transactions, month);
@@ -75,6 +79,24 @@ export function Home({ month, setMonth, onNew, onEdit, go }: Props) {
               )}
             </button>
           </section>
+
+          {planned.count > 0 ? (
+            <button className="card plan-home" onClick={() => goPlanned(planMonth)} data-testid="home-previstos">
+              <span>
+                <span className="eyebrow">Gastos previstos · {monthLabel(planMonth)}</span>
+                <span className="plan-home-amount">{planned.pending > 0 ? <><Money cents={planned.pending} /> por pagar</> : 'Todo pagado ✓'}</span>
+                <span className="muted small">
+                  {planned.pendingCount > 0 ? `${planned.pendingCount} pendiente${planned.pendingCount === 1 ? '' : 's'} de ${planned.count} · ` : ''}
+                  después te quedarían {formatARS(total - planned.pending)}
+                </span>
+              </span>
+              <IconChevron />
+            </button>
+          ) : (
+            <button className="plan-next" onClick={() => goPlanned()}>
+              <span>Anotá lo que tenés que pagar</span><strong>Planificar gastos →</strong>
+            </button>
+          )}
 
           <section className="card">
             <h2 className="card-title">Donde más gastaste</h2>

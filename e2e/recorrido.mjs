@@ -28,7 +28,7 @@ async function text(page, testid, expected, label) {
   const loc = page.getByTestId(testid);
   let got = '';
   for (let i = 0; i < 25; i++) {
-    got = ((await loc.textContent().catch(() => '')) ?? '').trim();
+    got = ((await loc.textContent().catch(() => '')) ?? '').replace(/\u00a0/g, ' ').trim();
     if (got.includes(expected)) break;
     await page.waitForTimeout(200);
   }
@@ -200,6 +200,46 @@ try {
   ({ ctx, page } = await launch());
   const d2 = await recDates();
   log(JSON.stringify(d2) === JSON.stringify(expected), `Sin duplicados tras recargar 3 veces y reabrir (${d2.length} ocurrencias)`);
+
+  // 10b. Gastos previstos del mes que viene (saldo actual: $ 58.000)
+  await nav(page, 'Presupuesto');
+  await page.getByRole('tab', { name: 'Gastos previstos' }).click();
+  await page.locator('.plan-next').click();
+  const pform = page.locator('form', { hasText: 'Qué tengo que pagar' });
+  await pform.getByPlaceholder('Ej: Alquiler').fill('Alquiler');
+  await pform.getByLabel('Importe previsto').fill('25.000');
+  await pform.getByRole('button', { name: 'Agregar' }).click();
+  await page.getByTestId('previsto-Alquiler').waitFor();
+  await pform.getByPlaceholder('Ej: Alquiler').fill('Internet');
+  await pform.getByLabel('Importe previsto').fill('8.000');
+  await pform.locator('select').selectOption({ label: '🏠 Casa y servicios' });
+  await pform.getByRole('button', { name: 'Agregar' }).click();
+  await page.getByTestId('previsto-Internet').waitFor();
+  await text(page, 'previsto-total', '$ 33.000', 'Previstos · total del mes que viene');
+  await text(page, 'previsto-despues', '$ 25.000', 'Previstos · saldo después de pagar todo');
+  await page.getByTestId('previsto-Internet').getByRole('button', { name: 'Pagar' }).click();
+  const prefill = await page.locator('#amount').inputValue();
+  log(prefill === '8.000' && await page.locator('.sheet .chip-cat.is-on', { hasText: 'Casa y servicios' }).count() === 1, '«Pagar» abre el gasto con importe y categoría precargados');
+  await page.locator('.sheet .chip', { hasText: 'Banco' }).first().click();
+  await saveSheet(page);
+  await page.locator('.sheet').waitFor({ state: 'detached' });
+  await text(page, 'previsto-pendiente', '$ 25.000', 'Previstos · pendiente tras pagar Internet');
+  log((await page.getByTestId('previsto-Internet').textContent()).includes('Pagado'), 'Internet queda marcado como pagado');
+  const payTxs = (await db(page)).transactions.filter((t) => t.note === 'Internet');
+  log(payTxs.length === 1 && payTxs[0].amount === 800000, 'El pago se registró una sola vez como gasto de $ 8.000');
+  await page.getByRole('button', { name: /^Copiar a / }).click();
+  await page.waitForTimeout(400);
+  const plannedCount = await page.evaluate(() => new Promise((res) => {
+    const r = indexedDB.open('lina-prueba');
+    r.onsuccess = () => { const q = r.result.transaction('planned').objectStore('planned').getAll(); q.onsuccess = () => { res(q.result.length); r.result.close(); }; };
+  }));
+  log(plannedCount === 4, `«Copiar al mes siguiente» duplica la planificación (${plannedCount} previstos en total)`);
+  await nav(page, 'Inicio');
+  // el mes seleccionado quedó en el mes que viene: Inicio muestra cuánto falta pagar
+  const homeCard = ((await page.getByTestId('home-previstos').textContent()) ?? '').replace(/\u00a0/g, ' ');
+  log(homeCard.includes('$ 25.000 por pagar'), `Inicio muestra lo previsto pendiente («${homeCard.slice(0, 80)}»)`);
+  await page.getByTestId('home-previstos').click();
+  log(await page.getByRole('tab', { name: 'Gastos previstos', selected: true }).count() === 1, 'Inicio lleva directo a Gastos previstos');
 
   // 11. PWA: instalable y funciona sin conexión
   await page.evaluate(() => navigator.serviceWorker.ready);

@@ -3,8 +3,8 @@ import { MovementSheet, type SheetState } from './components/MovementSheet';
 import { Flower, IconBudget, IconHome, IconList, IconMore, IconPlus } from './components/icons';
 import { IS_TEST } from './lib/db';
 import { currentMonth } from './lib/dates';
-import type { Tx } from './lib/types';
-import { Budget } from './screens/Budget';
+import type { Planned, Tx } from './lib/types';
+import { Budget, type BudgetTab } from './screens/Budget';
 import { Home } from './screens/Home';
 import { More } from './screens/More';
 import { Movements } from './screens/Movements';
@@ -27,8 +27,14 @@ export default function App() {
 
   const openNew = useCallback((date?: string) => { setSheetKey((k) => k + 1); setSheet({ mode: 'new', date }); }, []);
   const openEdit = useCallback((tx: Tx) => { setSheetKey((k) => k + 1); setSheet({ mode: 'edit', tx }); }, []);
+  const openPay = useCallback((p: Planned) => {
+    setSheetKey((k) => k + 1);
+    setSheet({ mode: 'new', pay: { plannedId: p.id, name: p.name, amount: p.amount, categoryId: p.categoryId } });
+  }, []);
   const closeSheet = useCallback(() => setSheet(null), []);
+  const [budgetTab, setBudgetTab] = useState<BudgetTab>('presupuesto');
   const go = (t: Tab) => { setTab(t); window.scrollTo({ top: 0 }); };
+  const goPlanned = (m?: string) => { if (m) setMonth(m); setBudgetTab('previstos'); go('presupuesto'); };
 
   if (store.error) return <div className="boot"><Flower className="boot-flower" /><p>No se pudo abrir la base de datos de Lina.</p><p className="muted small">{store.error}</p></div>;
   if (!store.ready) return <div className="boot"><Flower className="boot-flower spin" /></div>;
@@ -50,9 +56,9 @@ export default function App() {
       </aside>
 
       <main className="main" key={store.space.id}>
-        {tab === 'inicio' && <Home month={month} setMonth={setMonth} onNew={() => openNew()} onEdit={openEdit} go={go} />}
+        {tab === 'inicio' && <Home month={month} setMonth={setMonth} onNew={() => openNew()} onEdit={openEdit} go={go} goPlanned={goPlanned} />}
         {tab === 'movimientos' && <Movements month={month} setMonth={setMonth} onNew={openNew} onEdit={openEdit} />}
-        {tab === 'presupuesto' && <Budget month={month} setMonth={setMonth} />}
+        {tab === 'presupuesto' && <Budget month={month} setMonth={setMonth} tab={budgetTab} setTab={setBudgetTab} onPay={openPay} />}
         {tab === 'mas' && <More />}
       </main>
 

@@ -7,7 +7,8 @@ import { STORE_NAMES } from './types';
  */
 export const IS_TEST = typeof location !== 'undefined' && new URLSearchParams(location.search).has('prueba');
 const DB_NAME = IS_TEST ? 'lina-prueba' : 'lina';
-const VERSION = 1;
+// v2: agrega «planned» (gastos previstos). onupgradeneeded crea solo los stores que faltan.
+const VERSION = 2;
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
