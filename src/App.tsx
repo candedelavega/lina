@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { MovementSheet, type SheetState } from './components/MovementSheet';
-import { Flower, IconBudget, IconHome, IconList, IconMore, IconPlus } from './components/icons';
+import { Purse, IconBudget, IconHome, IconList, IconMore, IconPlus } from './components/icons';
+import { Wordmark } from './components/Wordmark';
 import { IS_TEST } from './lib/db';
 import { currentMonth } from './lib/dates';
 import type { Planned, Tx } from './lib/types';
@@ -36,14 +37,14 @@ export default function App() {
   const go = (t: Tab) => { setTab(t); window.scrollTo({ top: 0 }); };
   const goPlanned = (m?: string) => { if (m) setMonth(m); setBudgetTab('previstos'); go('presupuesto'); };
 
-  if (store.error) return <div className="boot"><Flower className="boot-flower" /><p>No se pudo abrir la base de datos de Lina.</p><p className="muted small">{store.error}</p></div>;
-  if (!store.ready) return <div className="boot"><Flower className="boot-flower spin" /></div>;
+  if (store.error) return <div className="boot"><Purse tile className="boot-mark" /><p>No se pudo abrir la base de datos de Lina.</p><p className="muted small">{store.error}</p></div>;
+  if (!store.ready) return <div className="boot"><Purse tile className="boot-mark pulse" /></div>;
 
   return (
     <div className="app">
       {IS_TEST && <div className="test-banner">Modo prueba · datos separados de los reales</div>}
       <aside className="sidebar">
-        <div className="side-brand"><Flower className="side-flower" /><span className="wordmark">Lina</span></div>
+        <div className="side-brand"><Purse tile className="side-mark" /><Wordmark /></div>
         <button className="btn btn-primary btn-new" onClick={() => openNew()}><IconPlus width={20} /> Movimiento</button>
         <nav aria-label="Secciones">
           {TABS.map(([id, label, Icon]) => (
